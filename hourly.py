@@ -4,6 +4,7 @@ Tool to generate hourly chimes
 import typing
 import time
 import random
+from pathlib import Path
 import json
 import datetime
 from tkinter import messagebox
@@ -18,7 +19,7 @@ class HourlyItem:
         parent:"HourlyItemSet",
         soundFile:str='',
         message:str='',
-        jsonData:typing.Dict=None,
+        jsonData:typing.Optional[typing.Dict]=None,
         jsonFile:str=''):
         """ """
         self.parent=parent
@@ -51,10 +52,10 @@ class HourlyItem:
         """
         if self.soundFile:
             soundFile=self.soundFile
-            if not soundFile:
-                soundFile=self.parent.soundFile
-            if soundFile:
-                playSound(soundFile)
+        else:
+            soundFile=self.parent.soundFile
+        if soundFile:
+            playSound(soundFile)
         if self.message:
             print(self.message)
             messagebox.showwarning("Hourly Task",self.message)
@@ -72,7 +73,7 @@ class HourlyItem:
             self._watchThread.stop() # pylint: disable=no-member
             self._watchThread=None
 
-    def watch(self,filename:str):
+    def watch(self,filename:typing.Union[str,Path]):
         """
         Watch a file and reaload if it changes
         """
@@ -82,14 +83,15 @@ class HourlyItem:
         self.unwatch()
         self._watchThread=watchForFileChange(filename,_onFileChange)
 
-    def load(self,filename:str,andSetWatch:bool=True):
+    def load(self,filename:typing.Union[str,Path],andSetWatch:bool=True):
         """
         Load object from a file
         """
-        with open(filename,"r",encoding="utf-8") as f:
-            if andSetWatch:
-                self.watch(str)
-            self.jsonData=f.read()
+        if not isinstance(filename,Path):
+            filename=Path(filename)
+        self.jsonData=filename.read_text("utf-8",errors='ignore')
+        if andSetWatch:
+            self.watch(filename)
 
     def __repr__(self)->str:
         return f"{self.message}"
@@ -165,7 +167,7 @@ class HourlyChime(HourlyItemSet):
         relativeMinutes:int=-5,
         items:typing.Iterable[HourlyItem]=(),
         randomize:bool=False,
-        jsonData:typing.Dict=None,
+        jsonData:typing.Optional[typing.Dict]=None,
         jsonFile:str=''):
         """ """
         HourlyItemSet.__init__(self,self)
@@ -219,7 +221,7 @@ class HourlyChime(HourlyItemSet):
             sec=delta.total_seconds()
             minutes=sec/60
             print(f"*** now={now} next={nextTime} in {round(minutes)} minutes ***") # noqa: E501
-            time.sleep(delta.total_seconds())
+            time.sleep(3)#delta.total_seconds())
             item=self.getNextItem()
             item()
 
