@@ -19,29 +19,35 @@ class HourlyItem:
         parent:"HourlyItemSet",
         soundFile:str='',
         message:str='',
-        jsonData:typing.Optional[typing.Dict]=None,
+        jsonData:typing.Optional[typing.Dict[str,typing.Any]]=None,
         jsonFile:str=''):
         """ """
-        self.parent=parent
+        self.parent:"HourlyItemSet"=parent
         self._watchThread:typing.Optional[typing.Any]=None
-        self.randomWeight=1.0
-        self.soundFile=soundFile
-        self.message=message
+        self.randomWeight:float=1.0
+        self.soundFile:str=soundFile
+        self.message:str=message
         if jsonData is not None:
             self.jsonData=jsonData
         if jsonFile:
             self.load(jsonFile)
 
     @property
-    def jsonData(self):
+    def jsonData(self)->typing.Dict[str,typing.Any]:
         """
         This object as json
         """
-        return {} # later
+        return {
+            "soundFile":self.soundFile,
+            "message":self.message,
+            "randomWeight":self.randomWeight
+        } # later
     @jsonData.setter
-    def jsonData(self,jsonData):
+    def jsonData(self,
+        jsonData:typing.Union[str,typing.Dict[str,typing.Any]]):
         if isinstance(jsonData,str):
             jsonData=json.loads(jsonData)
+            jsonData=typing.cast(typing.Dict[str,typing.Any],jsonData)
         self.soundFile=jsonData.get("soundFile","")
         self.message=jsonData.get("message","")
         self.randomWeight=float(jsonData.get("randomWeight","1.0"))
@@ -167,7 +173,7 @@ class HourlyChime(HourlyItemSet):
         relativeMinutes:int=-5,
         items:typing.Iterable[HourlyItem]=(),
         randomize:bool=False,
-        jsonData:typing.Optional[typing.Dict]=None,
+        jsonData:typing.Optional[typing.Dict[str,typing.Any]]=None,
         jsonFile:str=''):
         """ """
         HourlyItemSet.__init__(self,self)
@@ -181,17 +187,18 @@ class HourlyChime(HourlyItemSet):
             self.load(jsonFile)
 
     @property
-    def jsonData(self):
+    def jsonData(self)->typing.Dict[str,typing.Any]:
         """
-        This object as jsom
+        This object as json
         """
         return {} # later
     @jsonData.setter
-    def jsonData(self,jsonData):
+    def jsonData(self,jsonData:typing.Union[str,typing.Dict[str,typing.Any]]):
         if isinstance(jsonData,str):
             jsonData=json.loads(jsonData)
+            jsonData=typing.cast(typing.Dict[str,typing.Any],jsonData)
         self.relativeMinutes=int(jsonData.get("minutes",-5))
-        self.randomize=jsonData.get("randomize","f")[0] in ('f','F')
+        self.randomize=jsonData.get("randomize","f")[0] not in ('f','F')
         self.soundFile=jsonData.get('soundFile','')
         self.items=[]
         for itemData in jsonData["items"]:

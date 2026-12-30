@@ -13,7 +13,8 @@ try:
         """
         play a sound file
         """
-        playsound.playsound(str(filename)) # pylint: disable=not-callable
+        playsound.playsound( # pylint: disable=not-callable # type: ignore
+            str(filename))
 
 except ImportError:
     try:
