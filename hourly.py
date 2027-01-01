@@ -11,6 +11,14 @@ from tkinter import messagebox
 from playSound import playSound
 
 
+def stripJsonComments(jsonStr:str)->str:
+    """
+    Strip comments from a JSON string
+    """
+    import re
+    return re.sub(
+        r'//.*?$|/\*.*?\*/','',jsonStr,flags=re.MULTILINE|re.DOTALL)
+
 class HourlyItem:
     """
     A single item that can come up in an hourly chime
@@ -46,6 +54,7 @@ class HourlyItem:
     def jsonData(self,
         jsonData:typing.Union[str,typing.Dict[str,typing.Any]]):
         if isinstance(jsonData,str):
+            jsonData=stripJsonComments(jsonData)
             jsonData=json.loads(jsonData)
             jsonData=typing.cast(typing.Dict[str,typing.Any],jsonData)
         self.soundFile=jsonData.get("soundFile","")
@@ -142,7 +151,7 @@ class HourlyItemSet:
                 return i
         return 0
 
-    def getNextItem(self)->HourlyItem:
+    def getNextItem(self,notItem:typing.Optional[HourlyItem]=None)->HourlyItem:
         """
         Get the next item (either consecutive or weighted random)
         """
@@ -152,6 +161,10 @@ class HourlyItemSet:
             self._nextHourlyItemIdx=self.weightToIdx(weightIdx)
         else:
             self._nextHourlyItemIdx=self._nextHourlyItemIdx+1%len(self.items)
+        while notItem is not None and self.items[self._nextHourlyItemIdx]==notItem:
+            weightIdx=random.random()*self.totalRandomWeight
+            self._nextHourlyItemIdx=self.weightToIdx(weightIdx)
+            print("reroll")
         return item
 
     @property
@@ -195,6 +208,7 @@ class HourlyChime(HourlyItemSet):
     @jsonData.setter
     def jsonData(self,jsonData:typing.Union[str,typing.Dict[str,typing.Any]]):
         if isinstance(jsonData,str):
+            jsonData=stripJsonComments(jsonData)
             jsonData=json.loads(jsonData)
             jsonData=typing.cast(typing.Dict[str,typing.Any],jsonData)
         self.relativeMinutes=int(jsonData.get("minutes",-5))
@@ -215,12 +229,18 @@ class HourlyChime(HourlyItemSet):
         """
         Loop forever doing hourly chimes
         """
+        item=None
         while True:
             now=datetime.datetime.now()
             nextTime=datetime.datetime(
                 year=now.year,month=now.month,day=now.day,
-                hour=now.hour+1,minute=0,second=now.second)
-            nextTime=nextTime+datetime.timedelta(minutes=self.relativeMinutes)
+                hour=now.hour+0,minute=0,second=now.second)
+            if self.relativeMinutes>0:
+                nextTime=nextTime+datetime.timedelta(
+                    minutes=self.relativeMinutes)
+            elif self.relativeMinutes<0:
+                nextTime=nextTime-datetime.timedelta(
+                    minutes=-self.relativeMinutes)
             delta=nextTime-now
             while delta.total_seconds()<=0:
                 nextTime=nextTime+datetime.timedelta(hours=1)
@@ -228,10 +248,11 @@ class HourlyChime(HourlyItemSet):
             sec=delta.total_seconds()
             minutes=sec/60
             print(f"*** now={now} next={nextTime} in {round(minutes)} minutes ***") # noqa: E501
-            time.sleep(3)#delta.total_seconds())
-            item=self.getNextItem()
+            time.sleep(sec)
+            item=self.getNextItem(notItem=item)
             item()
 
 
-c=HourlyChime(jsonFile="hourly.json")
-c.loop()
+if __name__=="__main__":
+    c=HourlyChime(jsonFile="hourly.json")
+    c.loop()

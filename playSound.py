@@ -19,6 +19,19 @@ try:
 except ImportError:
     try:
         import winsound
+        import ctypes
+
+        MCI=ctypes.windll.winmm.mciSendStringW
+        def playSoundMCI(filename:typing.Union[str,Path]):
+            """
+            Play a sound file using Windows
+            Media Control Interface (MCI)
+            """
+            if not isinstance(filename,Path):
+                filename=Path(filename)
+            MCI(f'open "{str(filename)}" type alias myaudio',None,0,None)
+            MCI('play myaudio',None,0,None)
+            MCI('close myaudio',None,0,None)
 
         def playSound( # type: ignore
             filename:typing.Union[str,Path]):
@@ -28,9 +41,8 @@ except ImportError:
             if not isinstance(filename,Path):
                 filename=Path(filename)
             if filename.suffix!='.wav':
-                print(f'WARN: cannot play {filename.suffix} files')
-                print('  recommended you install playsound module')
-                print('  pip install playsound')
+                playSoundMCI(filename)
+                return
             winsound.PlaySound(str(filename),winsound.SND_FILENAME)
     except ImportError:
         def playSound(filename:typing.Union[str,Path]):
